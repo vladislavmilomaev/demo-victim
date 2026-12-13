@@ -10,11 +10,30 @@ jobs:
   check:
     runs-on: ubuntu-latest
     steps:
-      - name: Check pinned dependencies
-        env:
-          GITHUB_AUTH_TOKEN: ${{ github.token }}
+      - name: Prepare comparison
         run: |
-          docker run --rm -e GITHUB_AUTH_TOKEN \
+          mkdir -p before/.github/workflows
+          mkdir -p after/.github/workflows
+
+          curl -fsSL "https://raw.githubusercontent.com/$GITHUB_REPOSITORY/$GITHUB_SHA/.github/workflows/demo.yml" \
+            -o after/.github/workflows/demo.yml
+
+          sed 's/@79ac0eb9c74e774058f2a509ba06b43a01d79a6e/@v1/' \
+            after/.github/workflows/demo.yml \
+            > before/.github/workflows/demo.yml
+
+      - name: Scorecard BEFORE
+        run: |
+          docker run --rm \
+            -v "$PWD/before:/repo:ro" \
             ghcr.io/ossf/scorecard:latest \
-            --repo="github.com/$GITHUB_REPOSITORY" \
+            --local=/repo \
+            --checks=Pinned-Dependencies --show-details
+
+      - name: Scorecard AFTER
+        run: |
+          docker run --rm \
+            -v "$PWD/after:/repo:ro" \
+            ghcr.io/ossf/scorecard:latest \
+            --local=/repo \
             --checks=Pinned-Dependencies --show-details
